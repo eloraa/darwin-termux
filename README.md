@@ -98,7 +98,7 @@ darwin config --host-map registry.npmjs.org
 
 Use a comma-separated list for more hosts, such as `darwin config --host-map registry.npmjs.org,github.com`. Each run refreshes these addresses, so Android network changes are picked up on the next launch. Only configured hostnames are bridged; this is not yet a general DNS service.
 
-On the tested device, Darwin Node resolved `registry.npmjs.org` and completed an HTTPS request with status 200. Bun 1.5.0 still crashes with `SIGILL` during `fetch` and `install`, so Bun package installs are not working yet. See [ROADMAP.md](ROADMAP.md) for details.
+On the tested device, Darwin Node resolved `registry.npmjs.org` and completed an HTTPS request with status 200. Bun 1.5.0 runs simple JavaScript and `Bun.serve`, but its client `fetch` and `install` paths crash with `SIGILL`; package installs are not working yet. See [ROADMAP.md](ROADMAP.md) for details.
 
 ## Run a Darwin program
 

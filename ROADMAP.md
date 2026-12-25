@@ -26,9 +26,11 @@ The iDroid source's `NetworkLink` publishes `network-dns` beside the Darwin root
 
 A working user-space workaround is now available for selected hostnames: `darwin config --host-map registry.npmjs.org` queries Android's own resolver before launch and refreshes IPv4 entries in the guest `/etc/hosts`. Darwin Node then resolved the registry and completed an HTTPS request with status 200. This is a per-host mapping bridge, not general DNS.
 
-Bun 1.5.0 still crashes with `SIGILL` during `fetch` and dependency resolution, including installs with `--backend=hardlink` and `--backend=symlink`. The copied `levelaxis` project has no successful dependency install; its original Termux checkout was not modified. The native Bun cache was only about 219 KiB and could not satisfy this dependency tree offline.
+Bun 1.5.0 basic JavaScript and `Bun.serve` work; a Bun HTTP server returned HTTP 200 to Termux `curl` on `127.0.0.1`. Bun client `fetch` and `install` both trigger Bun's `SIGILL` panic. The install reached dependency resolution before crashing, including with `--backend=hardlink` and `--backend=symlink`. An ikernel `--log missing` trace showed no missing-syscall entries, so the exact trigger is still unidentified. The copied `levelaxis` project has no successful dependency install; its original Termux checkout was not modified. The native Bun cache was only about 219 KiB and could not satisfy this dependency tree offline.
 
-**Needed:** fix or bypass the standalone Android resolver path in ikernel, then provide general DNS without maintaining a hostname list. Separately investigate the Bun `SIGILL`/guest breakpoint; network DNS and Node HTTPS now work, so do not assume that crash is a DNS failure. Re-test a one-package install before retrying the full project.
+This panic is separate from the known Node `fs.copyFileSync()` `ENOSYS`: the Bun install crashes before package copying starts. The copyfile limitation may independently affect npm after it downloads packages, but npm has not been tested.
+
+**Needed:** fix or bypass the standalone Android resolver path in ikernel, then provide general DNS without maintaining a hostname list. Separately isolate the Bun `SIGILL`/guest breakpoint with the trace and a minimal package; network DNS and Node HTTPS now work, so do not treat the Bun panic as a DNS failure. Re-test a one-package install before retrying the full project.
 
 ### ikernel startup output
 
