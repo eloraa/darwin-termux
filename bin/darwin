@@ -31,7 +31,7 @@ Usage:
   darwin init --from-macos ROOTDIR
   darwin config [--root DIR] [--scratch DIR] [--ikernel FILE] [--idroid-source DIR] [--dns IP[,IP...]] [--host-map NAME[,NAME...]]
   darwin build-ikernel
-  darwin run /guest/program [args...]
+  darwin run [--cwd GUEST_DIR] [--bind HOST_DIR GUEST_DIR] /guest/program [args...]
   darwin install PACKAGE.tar[.gz|.xz|.zst]
   darwin remove PACKAGE
   darwin list
@@ -45,6 +45,19 @@ USAGE
   exit 2
 }
 mkdir_base() { mkdir -p "$BASE" "$SCRATCH" "$DB"; }
+run_ikernel() {
+  if [ -n "$RUN_CWD" ]; then
+    set -- "$IKERNEL" --root "$ROOT" --scratch "$SCRATCH" --panel-port 0 --cwd "$RUN_CWD" "$@"
+  else
+    set -- "$IKERNEL" --root "$ROOT" --scratch "$SCRATCH" --panel-port 0 "$@"
+  fi
+  if [ -n "$MAP_HOST" ]; then
+    command -v proot >/dev/null 2>&1 || die 'proot is required for --bind (pkg install proot)'
+    proot -b "$MAP_HOST:$MAP_TARGET" "$@"
+  else
+    "$@"
+  fi
+}
 case ${1:-} in
   init)
     [ "${2:-}" = --from-macos ] && [ -n "${3:-}" ] || usage
@@ -93,9 +106,53 @@ case ${1:-} in
     printf 'Installed ikernel at %s\n' "$IKERNEL"
     ;;
   run)
-    shift; [ "$#" -gt 0 ] || usage
+    shift
+    RUN_CWD=${DARWIN_CWD:-}
+    MAP_HOST=${DARWIN_BIND_HOST:-}
+    MAP_GUEST=${DARWIN_BIND_GUEST:-}
+    while [ "$#" -gt 0 ]; do
+      case $1 in
+        --cwd) [ "$#" -ge 2 ] || usage; RUN_CWD=$2; shift 2 ;;
+        --cwd=*) RUN_CWD=${1#--cwd=}; shift ;;
+        --bind) [ "$#" -ge 3 ] || usage; MAP_HOST=$2; MAP_GUEST=$3; shift 3 ;;
+        --) shift; break ;;
+        *) break ;;
+      esac
+    done
+    [ "$#" -gt 0 ] || usage
+    if [ -z "$RUN_CWD" ]; then
+      root_real=$(CDPATH= cd "$ROOT" 2>/dev/null && pwd -P) || die "Darwin root is missing: $ROOT"
+      host_real=$(pwd -P)
+      case $host_real in
+        "$root_real") RUN_CWD=/ ;;
+        "$root_real"/*) RUN_CWD=${host_real#"$root_real"} ;;
+      esac
+    fi
+    case $RUN_CWD in ''|/*) ;; *) die '--cwd must be an absolute Darwin path inside the configured root' ;; esac
     [ -x "$IKERNEL" ] || die "ikernel is not executable: $IKERNEL (use darwin config --ikernel FILE)"
     [ -d "$ROOT" ] || die "Darwin root is missing: $ROOT (run darwin init first)"
+    if [ -n "$MAP_GUEST" ] && [ -z "$MAP_HOST" ]; then MAP_HOST=$(pwd -P); fi
+    if [ -n "$MAP_HOST" ] && [ -z "$MAP_GUEST" ]; then die 'a guest path is required with the host directory mapping'; fi
+    MAP_TARGET=
+    if [ -n "$MAP_HOST" ]; then
+      [ -d "$MAP_HOST" ] || die "host directory not found: $MAP_HOST"
+      MAP_HOST=$(CDPATH= cd "$MAP_HOST" && pwd -P)
+      case $MAP_HOST in *:*) die 'mapped paths may not contain a colon' ;; esac
+      case $MAP_GUEST in *:*) die 'mapped paths may not contain a colon' ;; esac
+      case $MAP_GUEST in
+        /*) ;;
+        *) die 'mapped guest path must be absolute' ;;
+      esac
+      case $MAP_GUEST in /|*//*|*/../*|*/..|*/./*|*/.|*/.) die 'mapped guest path must be a normalized directory below /' ;; esac
+      root_real=$(CDPATH= cd "$ROOT" && pwd -P)
+      MAP_TARGET=$ROOT$MAP_GUEST
+      mkdir -p "$MAP_TARGET"
+      target_real=$(CDPATH= cd "$MAP_TARGET" && pwd -P)
+      case $target_real in "$root_real"/*) ;; *) die 'mapped guest path resolves outside the Darwin root' ;; esac
+      case $target_real in *:*) die 'mapped paths may not contain a colon' ;; esac
+      MAP_TARGET=$target_real
+      if [ -z "$RUN_CWD" ]; then RUN_CWD=$MAP_GUEST; fi
+    fi
     mkdir_base
     bridge_pid=
     if [ -n "$DNS_SERVERS" ] || [ -n "$HOST_MAPPINGS" ]; then
@@ -114,7 +171,7 @@ case ${1:-} in
         python3 "$NETWORK_BRIDGE" --root "$ROOT" --hosts "$HOST_MAPPINGS" || die 'network bridge failed to resolve configured hostnames'
       fi
     fi
-    if "$IKERNEL" --root "$ROOT" --scratch "$SCRATCH" --panel-port 0 "$@"; then
+    if run_ikernel "$@"; then
       status=0
     else
       status=$?

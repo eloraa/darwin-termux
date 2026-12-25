@@ -14,11 +14,9 @@ This project is an early launcher and runtime manager for arm64 Darwin command-l
 
 ### Guest working directory and host files
 
-A normal `dbun` invocation starts with Darwin's working directory at `/`. The Termux working directory is not automatically visible inside the Darwin root, so `dbun install` without an explicit guest cwd looked for `package.json` at `/` and failed.
+iKernel and `darwin run` accept an initial guest cwd (`--cwd /Users/darwin/project`). `darwin run --bind HOST_DIR GUEST_DIR` uses `proot` to bind a selected Termux directory at a path inside the Darwin root, then starts iKernel with that guest path as cwd. The binding is live, so generated files go directly to the Termux directory. Registered command shims accept `DARWIN_CWD`, `DARWIN_BIND_HOST`, and `DARWIN_BIND_GUEST`; setting only `DARWIN_BIND_GUEST` uses the current Termux directory as the host side.
 
-Bun's `--cwd` can select a directory that already exists inside the Darwin root. It does not make a Termux host directory visible, and files written into a staged copy do not appear in the original Termux project.
-
-**Needed:** an ikernel interface for an initial guest cwd plus a safe host-directory mapping or mount. Define how read/write/delete operations reach the host directory, then test from nested Termux directories. A copy-only workaround is not equivalent because generated files would need syncing back.
+This mapping is implemented but not yet exercised end to end on the current device because `proot` is not installed here. Validate it on a device with Termux `proot`: read, create, overwrite, rename, and delete files through a Darwin command, confirm the same changes in Termux, and verify nested cwd behavior. A mapped guest path must be below the configured Darwin root.
 
 ### DNS and package downloads
 
@@ -60,7 +58,7 @@ The repository does not contain macOS files. `darwin init` expects an already-ex
 ## Next steps
 
 1. **Runtime setup helper:** validate the source layout, cache pieces, loader, architecture, and available destination space before copying. Report exactly what was staged.
-2. **ikernel cwd/filesystem bridge:** add and document a guest cwd option and a safe mapping for a selected Termux directory; preserve normal file semantics for package managers and build tools.
+2. **Host-directory mapping:** validate the new `proot` bind against live Termux files, including nested cwd, file replacement/rename, and package-manager writes.
 3. **Standalone networking:** replace per-host mappings with general DNS through Android's active network; continue to test registry metadata and one package before a complete install.
 4. **Launcher diagnostics:** support quiet startup or structured logging so command output is easier to use interactively.
 5. **Package workflow:** after cwd and networking work, test Bun install in a copied project, verify Darwin-native optional dependencies, and decide how managed packages and registered commands should be tracked.

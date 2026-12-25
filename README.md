@@ -102,13 +102,15 @@ On the tested device, Darwin Node resolved `registry.npmjs.org` and completed an
 
 ## Run a Darwin program
 
-Guest paths are paths inside the Darwin root. Host paths are not passed through automatically.
+Guest paths are paths inside the Darwin root. Set the initial guest working directory with `--cwd`. To work directly on a Termux directory, bind it to a guest path with `--bind`; this requires the Termux `proot` package. The binding is live, so Darwin reads and writes the same files as Termux.
 
 ```sh
 darwin run /usr/bin/uname -a
-darwin run /usr/local/bin/node --version
-darwin run /usr/local/bin/node -e 'console.log(process.platform, process.arch)'
+darwin run --bind "$PWD" /Users/darwin/levelaxis /usr/local/bin/bun install
+DARWIN_BIND_GUEST=/Users/darwin/levelaxis dbun install
 ```
+
+With `DARWIN_BIND_GUEST` set, the current Termux directory is used as the host side. `DARWIN_CWD` can select a different guest working directory; otherwise a binding starts in its guest path. Registered command shims inherit both variables. `--cwd` by itself selects a directory already present in the Darwin root and does not expose host files.
 
 To call any installed Darwin program by a Termux command name, register its guest path:
 
@@ -156,7 +158,7 @@ The `--panel-port 0` option avoids requiring the iDroid panel service for standa
 
 ## Project status
 
-Known runtime limitations and the next development steps are tracked in [ROADMAP.md](ROADMAP.md). In particular, host working-directory access and standalone DNS/package downloads are not working yet.
+Known runtime limitations and the next development steps are tracked in [ROADMAP.md](ROADMAP.md). Host-directory binding is implemented through `proot` but still needs an end-to-end check on a device with `proot` installed. Standalone DNS and Bun package installation also remain open.
 
 ## Runtime and licensing
 
