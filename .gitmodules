@@ -1,0 +1,3 @@
+[submodule "idroid"]
+	path = idroid
+	url = https://github.com/eloraa/iDroid.git

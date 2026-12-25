@@ -6,10 +6,16 @@ BASE=${DARWIN_BASE:-$PREFIX/var/lib/darwin}
 ROOT=${DARWIN_ROOT:-$BASE/root}
 SCRATCH=${DARWIN_SCRATCH:-$BASE/scratch}
 IKERNEL=${IKERNEL:-$PREFIX/libexec/darwin/ikernel}
+IDROID_SOURCE=${DARWIN_IDROID_SOURCE:-}
 DB=$BASE/packages
 if [ -f "$BASE/config" ]; then
   while IFS='=' read -r key val; do
-    case $key in DARWIN_ROOT) ROOT=$val ;; DARWIN_SCRATCH) SCRATCH=$val ;; IKERNEL) IKERNEL=$val ;; esac
+    case $key in
+      DARWIN_ROOT) ROOT=$val ;;
+      DARWIN_SCRATCH) SCRATCH=$val ;;
+      IKERNEL) IKERNEL=$val ;;
+      DARWIN_IDROID_SOURCE) IDROID_SOURCE=$val ;;
+    esac
   done < "$BASE/config"
 fi
 
@@ -18,7 +24,8 @@ usage() {
   cat >&2 <<'USAGE'
 Usage:
   darwin init --from-macos ROOTDIR
-  darwin config [--root DIR] [--scratch DIR] [--ikernel FILE]
+  darwin config [--root DIR] [--scratch DIR] [--ikernel FILE] [--idroid-source DIR]
+  darwin build-ikernel
   darwin run /guest/program [args...]
   darwin install PACKAGE.tar[.gz|.xz|.zst]
   darwin remove PACKAGE
@@ -50,10 +57,31 @@ case ${1:-} in
     shift; mkdir_base
     while [ "$#" -gt 0 ]; do
       key=$1; shift; [ "$#" -gt 0 ] || usage; val=$1; shift
-      case $key in --root) ROOT=$val ;; --scratch) SCRATCH=$val ;; --ikernel) IKERNEL=$val ;; *) usage ;; esac
+      case $key in
+        --root) ROOT=$val ;;
+        --scratch) SCRATCH=$val ;;
+        --ikernel) IKERNEL=$val ;;
+        --idroid-source) IDROID_SOURCE=$val ;;
+        *) usage ;;
+      esac
     done
-    printf 'DARWIN_ROOT=%s\nDARWIN_SCRATCH=%s\nIKERNEL=%s\n' "$ROOT" "$SCRATCH" "$IKERNEL" > "$BASE/config"
+    printf 'DARWIN_ROOT=%s\nDARWIN_SCRATCH=%s\nIKERNEL=%s\nDARWIN_IDROID_SOURCE=%s\n' \
+      "$ROOT" "$SCRATCH" "$IKERNEL" "$IDROID_SOURCE" > "$BASE/config"
     printf 'Saved configuration in %s/config\n' "$BASE"
+    ;;
+  build-ikernel)
+    [ "$#" = 1 ] || usage
+    [ -n "$IDROID_SOURCE" ] || die 'iDroid source is not configured; run darwin config --idroid-source DIR'
+    [ -x "$IDROID_SOURCE/scripts/build.sh" ] || die "iDroid build script not found: $IDROID_SOURCE/scripts/build.sh"
+    command -v cmake >/dev/null 2>&1 || die 'cmake is required (pkg install cmake)'
+    command -v ninja >/dev/null 2>&1 || die 'ninja is required (pkg install ninja)'
+    (cd "$IDROID_SOURCE" && ./scripts/build.sh)
+    built=$IDROID_SOURCE/build/android/ikernel
+    [ -x "$built" ] || die "build completed without an executable: $built"
+    mkdir -p "$(dirname "$IKERNEL")"
+    cp -p "$built" "$IKERNEL"
+    chmod 755 "$IKERNEL"
+    printf 'Installed ikernel at %s\n' "$IKERNEL"
     ;;
   run)
     shift; [ "$#" -gt 0 ] || usage

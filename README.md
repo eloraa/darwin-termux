@@ -1,22 +1,30 @@
 # Darwin on Termux
 
-A small user-space manager for running arm64 Darwin command-line programs on Android through [iDroid's ikernel](https://github.com/Thr45hx/iDroid). It keeps the Darwin filesystem under Termux's prefix and leaves Android/Termux packages alone. It does not emulate a CPU or provide a complete macOS installation.
+A small user-space manager for running arm64 Darwin command-line programs on Android through [iDroid's ikernel](https://github.com/eloraa/iDroid). It keeps the Darwin filesystem under Termux's prefix and leaves Android/Termux packages alone. It does not emulate a CPU or provide a complete macOS installation.
 
 This is an experimental project. The tested combination is an Android arm64 device, an `ikernel` build that supports the supplied macOS runtime, and a macOS root containing its matching dyld shared cache. Only a minimal runtime was proven so far; many Darwin syscalls and framework-dependent apps may not work. `fs.copyFileSync()` currently fails with `ENOSYS` in the tested Node runtime.
 
 ## Install in Termux
 
-After cloning the GitHub repository, install the command:
+Clone with the iDroid source submodule, install build tools, and install the command:
 
 ```sh
-pkg install git tar coreutils
+pkg install git cmake ninja tar coreutils
+git clone --recurse-submodules <darwin-termux-repository-url>
 cd darwin-termux
 ./install.sh
 ```
 
-The project installs one script to `$PREFIX/bin/darwin`.
+The `idroid/` directory is your iDroid fork checked out as a Git submodule. If you cloned without `--recurse-submodules`, run `git submodule update --init --recursive` before building. The project pins a specific fork commit; to update it, update the `idroid` checkout and commit the new submodule pointer in this repository.
 
-The project installs one script to `$PREFIX/bin/darwin`. It does not download or include macOS files or ikernel. Obtain `ikernel` from a compatible iDroid build that you are authorized to use. Set up the runtime from a macOS root you already have access to:
+The project installs the `darwin` command and records the local iDroid source path. It does not include macOS files. Build and install ikernel with:
+
+```sh
+export ANDROID_NDK=/path/to/android-sdk/ndk/29.0.14206865
+darwin build-ikernel
+```
+
+This runs the fork's `scripts/build.sh` and installs `build/android/ikernel` at `$PREFIX/libexec/darwin/ikernel`. CMake, Ninja, and an Android NDK are required. Alternatively, configure a compatible prebuilt binary with `darwin config --ikernel /path/to/ikernel`. Set up the runtime from a macOS root you already have access to:
 
 ```sh
 darwin init --from-macos /path/to/macOS/root
@@ -89,4 +97,4 @@ The `--panel-port 0` option avoids requiring the iDroid panel service for standa
 
 ## Runtime and licensing
 
-This repository contains only the manager script and documentation. It does not include Apple software, firmware, shared caches, extracted libraries, or a prebuilt ikernel. Users must supply runtime files and a compatible ikernel separately and comply with their applicable licenses. iDroid/ikernel is GPL-3.0-or-later; this project uses the same license for compatibility. See [LICENSE](LICENSE).
+This repository contains the manager plus the iDroid source as a submodule. It does not include Apple software, firmware, shared caches, extracted libraries, or a prebuilt ikernel. Users must supply runtime files and comply with their applicable licenses. iDroid/ikernel is GPL-3.0-or-later; this project uses the same license for compatibility. See [LICENSE](LICENSE).
