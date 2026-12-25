@@ -43,6 +43,8 @@ The separate Webpack OOM was a Node run on the SM-S901E, not the successful Bun 
 
 **Needed:** identify Bun's original SIGILL PC and instruction bytes, determine whether iKernel's SIGILL compatibility handler received and rejected it, and compare the guest feature values and iKernel builds. Separately reduce and measure Webpack dev memory on the 8 GB device; do not infer Bun's memory behavior from the Node OOM. The existing Next `experimental.cpus` setting is used by the installed `next build` implementation, so it is not yet established as a control for `next dev`.
 
+The iDroid submodule has since been merged with `tiann/iDroid` upstream `main` through `3b16fdf4`, retaining the SIGILL diagnostic. Relevant upstream additions include a macOS FSEvents implementation for filesystem watchers, a memory fix that avoids faulting in WebKit's 512 MiB JIT mapping at startup, and `isacompattest` coverage for software ARM instruction fallbacks. These are useful for Next dev/watch behavior, Android memory pressure, and verifying the feature-fallback assumption. The updated source has not yet been built on the PC.
+
 ### ikernel startup output
 
 Every invocation prints `ikernel: cpu_topo: 8 CPUs (4 P, 4 E)` to stderr. This is an ikernel startup diagnostic and is not Bun's error.
