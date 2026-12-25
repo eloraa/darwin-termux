@@ -1,0 +1,11 @@
+# Runtime roots, shared caches, package downloads and build outputs
+runtime/
+root/
+scratch/
+*.ipsw
+*.dmg
+*.pkg
+*.tar
+*.tar.gz
+*.tar.xz
+*.tar.zst
