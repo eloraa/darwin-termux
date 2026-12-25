@@ -126,6 +126,32 @@ case ${1:-} in
       case $host_real in
         "$root_real") RUN_CWD=/ ;;
         "$root_real"/*) RUN_CWD=${host_real#"$root_real"} ;;
+        *)
+          if [ -z "$MAP_HOST" ] && [ -z "$MAP_GUEST" ]; then
+            termux_files=$(CDPATH= cd "$PREFIX/.." 2>/dev/null && pwd -P) || termux_files=
+            if [ -n "$termux_files" ]; then
+              case $host_real in
+                "$termux_files")
+                MAP_HOST=$termux_files
+                MAP_GUEST=/Users/darwin/Termux
+                RUN_CWD=$MAP_GUEST
+                ;;
+              "$termux_files"/*)
+                MAP_HOST=$termux_files
+                MAP_GUEST=/Users/darwin/Termux
+                RUN_CWD=$MAP_GUEST${host_real#"$termux_files"}
+                ;;
+                *)
+                  MAP_HOST=$host_real
+                  MAP_GUEST=/Users/darwin/.termux-cwd
+                  ;;
+              esac
+            else
+              MAP_HOST=$host_real
+              MAP_GUEST=/Users/darwin/.termux-cwd
+            fi
+          fi
+          ;;
       esac
     fi
     case $RUN_CWD in ''|/*) ;; *) die '--cwd must be an absolute Darwin path inside the configured root' ;; esac

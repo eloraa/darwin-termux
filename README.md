@@ -102,15 +102,14 @@ On the tested device, Darwin Node resolved `registry.npmjs.org` and completed an
 
 ## Run a Darwin program
 
-Guest paths are paths inside the Darwin root. Set the initial guest working directory with `--cwd`. To work directly on a Termux directory, bind it to a guest path with `--bind`; this requires the Termux `proot` package. The binding is live, so Darwin reads and writes the same files as Termux.
+Guest paths are paths inside the Darwin root. `darwin run` automatically uses the shell's current directory: directories already inside the Darwin root get their matching guest path, and other Termux directories are live-bound into the guest. The latter requires the Termux `proot` package. This makes registered commands use the project you launched them from:
 
 ```sh
-darwin run /usr/bin/uname -a
-darwin run --bind "$PWD" /Users/darwin/levelaxis /usr/local/bin/bun install
-DARWIN_BIND_GUEST=/Users/darwin/levelaxis dbun install
+cd ~/dev/my-project
+dbun install
 ```
 
-With `DARWIN_BIND_GUEST` set, the current Termux directory is used as the host side. `DARWIN_CWD` can select a different guest working directory; otherwise a binding starts in its guest path. Registered command shims inherit both variables. `--cwd` by itself selects a directory already present in the Darwin root and does not expose host files.
+The Termux files directory is mounted at `/Users/darwin/Termux`, preserving your path under `files` (for example, `~/dev/app` maps to `/Users/darwin/Termux/home/dev/app`). Darwin reads and writes the original Termux files. A cwd outside Termux's files directory is mounted at `/Users/darwin/.termux-cwd`. Use `--bind HOST_DIR GUEST_DIR` to choose a guest mount path, or `--cwd GUEST_DIR` to explicitly use an existing directory inside the Darwin root without automatically binding the host directory. `DARWIN_BIND_HOST`, `DARWIN_BIND_GUEST`, and `DARWIN_CWD` provide the same controls to registered command shims.
 
 To call any installed Darwin program by a Termux command name, register its guest path:
 
@@ -158,7 +157,7 @@ The `--panel-port 0` option avoids requiring the iDroid panel service for standa
 
 ## Project status
 
-Known runtime limitations and the next development steps are tracked in [ROADMAP.md](ROADMAP.md). Host-directory binding is implemented through `proot` but still needs an end-to-end check on a device with `proot` installed. Standalone DNS and Bun package installation also remain open.
+Known runtime limitations and the next development steps are tracked in [ROADMAP.md](ROADMAP.md). Host-directory binding through `proot` is automatic for the current working directory and still needs an end-to-end check. Standalone DNS and Bun package installation also remain open.
 
 ## Runtime and licensing
 

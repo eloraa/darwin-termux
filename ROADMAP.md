@@ -14,9 +14,9 @@ This project is an early launcher and runtime manager for arm64 Darwin command-l
 
 ### Guest working directory and host files
 
-iKernel and `darwin run` accept an initial guest cwd (`--cwd /Users/darwin/project`). `darwin run --bind HOST_DIR GUEST_DIR` uses `proot` to bind a selected Termux directory at a path inside the Darwin root, then starts iKernel with that guest path as cwd. The binding is live, so generated files go directly to the Termux directory. Registered command shims accept `DARWIN_CWD`, `DARWIN_BIND_HOST`, and `DARWIN_BIND_GUEST`; setting only `DARWIN_BIND_GUEST` uses the current Termux directory as the host side.
+iKernel and `darwin run` accept an initial guest cwd (`--cwd /Users/darwin/project`). When no explicit cwd or bind is supplied, `darwin run` uses the shell's current directory. If it is under Termux's `files` directory, `proot` binds that directory at `/Users/darwin/Termux` and preserves the relative cwd. A cwd outside it is bound at `/Users/darwin/.termux-cwd`. Thus registered commands such as `dbun install` use and update the current Termux project directly. `--bind HOST_DIR GUEST_DIR` chooses another guest mount path; `--cwd GUEST_DIR` opts into a directory already inside the Darwin root. Registered shims also accept `DARWIN_CWD`, `DARWIN_BIND_HOST`, and `DARWIN_BIND_GUEST`.
 
-This mapping is implemented but not yet exercised end to end on the current device because `proot` is not installed here. Validate it on a device with Termux `proot`: read, create, overwrite, rename, and delete files through a Darwin command, confirm the same changes in Termux, and verify nested cwd behavior. A mapped guest path must be below the configured Darwin root.
+This mapping is implemented but not yet exercised end to end. Validate it by reading, creating, overwriting, renaming, and deleting files through a Darwin command, confirming the same changes in Termux, and checking nested cwd behavior. A mapped guest path must be below the configured Darwin root.
 
 ### DNS and package downloads
 
@@ -58,7 +58,7 @@ The repository does not contain macOS files. `darwin init` expects an already-ex
 ## Next steps
 
 1. **Runtime setup helper:** validate the source layout, cache pieces, loader, architecture, and available destination space before copying. Report exactly what was staged.
-2. **Host-directory mapping:** validate the new `proot` bind against live Termux files, including nested cwd, file replacement/rename, and package-manager writes.
+2. **Host-directory mapping:** validate automatic `proot` binding against live Termux files, including nested cwd, file replacement/rename, and package-manager writes.
 3. **Standalone networking:** replace per-host mappings with general DNS through Android's active network; continue to test registry metadata and one package before a complete install.
 4. **Launcher diagnostics:** support quiet startup or structured logging so command output is easier to use interactively.
 5. **Package workflow:** after cwd and networking work, test Bun install in a copied project, verify Darwin-native optional dependencies, and decide how managed packages and registered commands should be tracked.
