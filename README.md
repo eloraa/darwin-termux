@@ -17,21 +17,65 @@ cd darwin-termux
 
 The `idroid/` directory is your iDroid fork checked out as a Git submodule. If you cloned without `--recurse-submodules`, run `git submodule update --init --recursive` before building. The project pins a specific fork commit; to update it, update the `idroid` checkout and commit the new submodule pointer in this repository.
 
-The project installs the `darwin` command and records the local iDroid source path. It does not include macOS files. Build and install ikernel with:
+The project installs the `darwin` command and records the local iDroid source path. It does not include macOS files. Build and install ikernel from the checked-out fork with:
 
 ```sh
 export ANDROID_NDK=/path/to/android-sdk/ndk/29.0.14206865
 darwin build-ikernel
 ```
 
-This runs the fork's `scripts/build.sh` and installs `build/android/ikernel` at `$PREFIX/libexec/darwin/ikernel`. CMake, Ninja, and an Android NDK are required. Alternatively, configure a compatible prebuilt binary with `darwin config --ikernel /path/to/ikernel`. Set up the runtime from a macOS root you already have access to:
+This runs the fork's `scripts/build.sh` and installs `build/android/ikernel` at `$PREFIX/libexec/darwin/ikernel`. CMake, Ninja, and an Android NDK are required. Alternatively, configure a compatible prebuilt binary with `darwin config --ikernel /path/to/ikernel`.
+
+## Prepare the Darwin environment
+
+This project does not download, extract, or redistribute macOS. Before setup, provide a readable macOS root from a source you are authorized to use. It must already be expanded as a directory; this command does not process an IPSW, DMG, or installer package. On Android, the source may need to be exported from iDroid or copied from another device into a path Termux can read.
+
+If you are using iDroid, its installed macOS root is normally under the app data directory at `files/mac/root` (for `dev.idroid.panel`, the full path is commonly `/data/user/0/dev.idroid.panel/files/mac/root`). This is the macOS root, not the iOS root. Termux may not be allowed to read another app's private files directly; make the needed files readable or copy them to a Termux-accessible location first. You do not need to transfer iDroid's entire root: the current initializer only needs the dyld cache directory and `/usr/lib/dyld` listed below.
+
+The source root must contain these matching arm64 Darwin runtime files:
+
+```text
+<macOS-root>/System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld/dyld_shared_cache_arm64e
+<macOS-root>/usr/lib/dyld
+```
+
+The cache may also have numbered `dyld_shared_cache_arm64e.*` pieces beside the base file. Keep the pieces from the same macOS runtime together. `darwin init` checks the base cache and loader, then copies the cache directory and loader into the managed root. It leaves the source untouched. The cache alone took about 6.8 GiB in the tested setup, so leave at least that much free space plus room for programs and scratch files.
+
+Set the source path and initialize the managed root:
 
 ```sh
-darwin init --from-macos /path/to/macOS/root
+MACOS_ROOT=/path/to/expanded/macOS/root
+darwin init --from-macos "$MACOS_ROOT"
+```
+
+The resulting layout is:
+
+```text
+$PREFIX/var/lib/darwin/root/
+├── System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld/
+└── usr/lib/dyld
+```
+
+`init` only stages the dynamic loader and shared cache. It does not copy a full macOS filesystem, install apps, or make every Darwin program compatible. The test Node executable was added separately under `/usr/local/bin`; libraries and frameworks outside the shared cache may also be needed by other programs.
+
+If `darwin build-ikernel` succeeded, it already configured the installed ikernel. Otherwise, point the manager at a compatible binary:
+
+```sh
 darwin config --ikernel /path/to/ikernel
 ```
 
-`init` copies the dyld cache directory and `/usr/lib/dyld` into `$PREFIX/var/lib/darwin/root`. The shared cache is several gigabytes, so allow free space. The original source root is not modified. The project currently expects the cache at `System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld`.
+To run a program, place its Mach-O executable and any required files inside the managed Darwin root, preserving their guest paths and executable permissions. A simple payload can be installed from a tar archive:
+
+```sh
+mkdir -p payload/usr/local/bin
+cp /path/to/darwin-tool payload/usr/local/bin/darwin-tool
+chmod 755 payload/usr/local/bin/darwin-tool
+tar -czf darwin-tool.tar.gz -C payload .
+darwin install ./darwin-tool.tar.gz
+darwin run /usr/local/bin/darwin-tool --help
+```
+
+The archive paths are relative to the Darwin root. The current installer handles tar archives only; it does not run Apple `.pkg` installers or resolve dependencies. Once a program launches, register its guest path to call it by name in Termux (`darwin register /usr/local/bin/darwin-tool`).
 
 To put runtime data somewhere else, configure explicit paths:
 

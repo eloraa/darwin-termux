@@ -47,10 +47,12 @@ case ${1:-} in
     [ -d "$src" ] || die "macOS root not found: $src"
     dyld="$src/System/Volumes/Preboot/Cryptexes/OS/System/Library/dyld"
     [ -d "$dyld" ] || die 'source root is missing the Cryptex dyld cache directory'
+    [ -f "$dyld/dyld_shared_cache_arm64e" ] || die 'source root is missing dyld_shared_cache_arm64e'
+    [ -f "$src/usr/lib/dyld" ] || die 'source root is missing usr/lib/dyld'
     mkdir_base
     mkdir -p "$ROOT/System/Volumes/Preboot/Cryptexes/OS/System/Library" "$ROOT/usr/lib" "$ROOT/usr/local/bin"
     cp -R "$dyld" "$ROOT/System/Volumes/Preboot/Cryptexes/OS/System/Library/"
-    [ ! -e "$src/usr/lib/dyld" ] || cp -p "$src/usr/lib/dyld" "$ROOT/usr/lib/dyld"
+    cp -p "$src/usr/lib/dyld" "$ROOT/usr/lib/dyld"
     printf 'Initialized Darwin runtime at %s\nConfigure ikernel with: darwin config --ikernel /path/to/ikernel\n' "$ROOT"
     ;;
   config)
