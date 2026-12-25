@@ -139,6 +139,10 @@ ikernel --root "$PREFIX/var/lib/darwin/root" \
 
 The `--panel-port 0` option avoids requiring the iDroid panel service for standalone execution.
 
+## Project status
+
+Known runtime limitations and the next development steps are tracked in [ROADMAP.md](ROADMAP.md). In particular, host working-directory access and standalone DNS/package downloads are not working yet.
+
 ## Runtime and licensing
 
 This repository contains the manager plus the iDroid source as a submodule. It does not include Apple software, firmware, shared caches, extracted libraries, or a prebuilt ikernel. Users must supply runtime files and comply with their applicable licenses. iDroid/ikernel is GPL-3.0-or-later; this project uses the same license for compatibility. See [LICENSE](LICENSE).
