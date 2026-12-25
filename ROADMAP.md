@@ -32,6 +32,17 @@ This panic is separate from the known Node `fs.copyFileSync()` `ENOSYS`: the Bun
 
 **Needed:** fix or bypass the standalone Android resolver path in ikernel, then provide general DNS without maintaining a hostname list. Separately isolate the Bun `SIGILL`/guest breakpoint with the trace and a minimal package; network DNS and Node HTTPS now work, so do not treat the Bun panic as a DNS failure. Re-test a one-package install before retrying the full project.
 
+
+#### S22 Ultra comparison and memory
+
+The same Bun 1.5.0 binary (SHA-256 `1a41a4c1…f3a3a00`), Next 16.2.9 project, and Darwin SWC addon (SHA-256 `1614550f…c1daa8bc`) were checked on both devices. On the S22 Ultra running iDroid, Bun compiled the page with Webpack while macOS and Safari were open. On the SM-S901E standalone run, Bun printed Next's ready message and then panicked with `Illegal instruction` before any HTTP request; Bun reported about 0.40 GB peak RSS. That Bun failure was not an OOM.
+
+The host CPUs differ: the Ultra (SM-S908N / SM8450) advertises ARM `paca`, `pacg`, and `bti`; the SM-S901E does not advertise PAuth. The iDroid app's iKernel contains the `hw.optional.arm.FEAT_PAuth` sysctl, and the checked-in kernel maps it from host HWCAP. The Ultra is running the bundled iDroid 0.12.0 iKernel, while the standalone run used the local source build at `873056e7`. The checked-in kernel has software paths for absent JSCVT, address PAuth, PACGA, SHA3, and other listed instructions, so absence of those host features by itself does not explain Bun's failure. The captured Bun panic says `Illegal instruction`, but the subsequent logged `brk` is Bun's crash reporter breakpoint, not the original illegal instruction. The exact faulting instruction and whether it escaped the compatibility handler remain unknown.
+
+The separate Webpack OOM was a Node run on the SM-S901E, not the successful Bun run on the Ultra. After a browser request triggered compilation, the kernel killed Node at about 3.9 GB resident memory; Android also recorded Termux and Samsung Launcher as `LOW_MEMORY`. The phone had 8 GiB swap with about 6 GiB still free, so adding swap alone is unlikely to solve it. The Ultra has 11.47 GB physical RAM and the same 8 GB swap, and the Bun compile completed with several GiB still available.
+
+**Needed:** identify Bun's original SIGILL PC and instruction bytes, determine whether iKernel's SIGILL compatibility handler received and rejected it, and compare the guest feature values and iKernel builds. Separately reduce and measure Webpack dev memory on the 8 GB device; do not infer Bun's memory behavior from the Node OOM. The existing Next `experimental.cpus` setting is used by the installed `next build` implementation, so it is not yet established as a control for `next dev`.
+
 ### ikernel startup output
 
 Every invocation prints `ikernel: cpu_topo: 8 CPUs (4 P, 4 E)` to stderr. This is an ikernel startup diagnostic and is not Bun's error.
