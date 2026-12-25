@@ -132,15 +132,15 @@ case ${1:-} in
             if [ -n "$termux_files" ]; then
               case $host_real in
                 "$termux_files")
-                MAP_HOST=$termux_files
-                MAP_GUEST=/Users/darwin/Termux
-                RUN_CWD=$MAP_GUEST
-                ;;
-              "$termux_files"/*)
-                MAP_HOST=$termux_files
-                MAP_GUEST=/Users/darwin/Termux
-                RUN_CWD=$MAP_GUEST${host_real#"$termux_files"}
-                ;;
+                  MAP_HOST=$termux_files
+                  MAP_GUEST=/Users/darwin/Termux
+                  RUN_CWD=$MAP_GUEST
+                  ;;
+                "$termux_files"/*)
+                  MAP_HOST=$termux_files
+                  MAP_GUEST=/Users/darwin/Termux
+                  RUN_CWD=$MAP_GUEST${host_real#"$termux_files"}
+                  ;;
                 *)
                   MAP_HOST=$host_real
                   MAP_GUEST=/Users/darwin/.termux-cwd
