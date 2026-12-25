@@ -22,9 +22,13 @@ Bun's `--cwd` can select a directory that already exists inside the Darwin root.
 
 ### DNS and package downloads
 
-The staged project install failed while fetching registry metadata and tarballs, with repeated `DNSResolveFailed` errors. The device's native Bun cache was only about 219 KiB and could not satisfy this dependency tree offline.
+The iDroid source's `NetworkLink` publishes `network-dns` beside the Darwin root and holds a POSIX write lock on `network-dns.lock`. The project includes a user-space publisher for that interface. On this standalone Termux launch, however, Android's `dnsproxyd` socket accepts the connection but returns no usable result, so ikernel does not fall back to the published resolver list.
 
-**Needed:** determine why standalone ikernel launches cannot resolve package registry hosts on this device. Check Android `dnsproxyd` access, resolver configuration, DNS results, and guest TCP/TLS separately. Then verify a small registry request before retrying a full package install. Do not treat the failed install as a successful package-manager test.
+A working user-space workaround is now available for selected hostnames: `darwin config --host-map registry.npmjs.org` queries Android's own resolver before launch and refreshes IPv4 entries in the guest `/etc/hosts`. Darwin Node then resolved the registry and completed an HTTPS request with status 200. This is a per-host mapping bridge, not general DNS.
+
+Bun 1.5.0 still crashes with `SIGILL` during `fetch` and dependency resolution, including installs with `--backend=hardlink` and `--backend=symlink`. The copied `levelaxis` project has no successful dependency install; its original Termux checkout was not modified. The native Bun cache was only about 219 KiB and could not satisfy this dependency tree offline.
+
+**Needed:** fix or bypass the standalone Android resolver path in ikernel, then provide general DNS without maintaining a hostname list. Separately investigate the Bun `SIGILL`/guest breakpoint; network DNS and Node HTTPS now work, so do not assume that crash is a DNS failure. Re-test a one-package install before retrying the full project.
 
 ### ikernel startup output
 
@@ -42,7 +46,7 @@ The repository does not contain macOS files. `darwin init` expects an already-ex
 
 1. **Runtime setup helper:** validate the source layout, cache pieces, loader, architecture, and available destination space before copying. Report exactly what was staged.
 2. **ikernel cwd/filesystem bridge:** add and document a guest cwd option and a safe mapping for a selected Termux directory; preserve normal file semantics for package managers and build tools.
-3. **Standalone networking:** diagnose DNS and TCP/TLS, then test registry metadata and one tarball before attempting a complete install.
+3. **Standalone networking:** replace per-host mappings with general DNS through Android's active network; continue to test registry metadata and one package before a complete install.
 4. **Launcher diagnostics:** support quiet startup or structured logging so command output is easier to use interactively.
 5. **Package workflow:** after cwd and networking work, test Bun install in a copied project, verify Darwin-native optional dependencies, and decide how managed packages and registered commands should be tracked.
 6. **Portability:** document a supported x86_64 Linux NDK build and a release artifact flow for Android arm64 ikernel. Keep the source submodule pinned and update its pointer deliberately.

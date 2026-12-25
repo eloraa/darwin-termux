@@ -85,6 +85,21 @@ darwin config --root "$HOME/.local/share/darwin/root" \
   --ikernel "$HOME/.local/libexec/ikernel"
 ```
 
+## Networking
+
+Standalone ikernel launches cannot currently resolve arbitrary hostnames through Android's resolver on the tested device. The manager has a user-space hostname bridge for this case. It asks Termux/Android to resolve configured names and refreshes those IPv4 entries in the Darwin root's `/etc/hosts` before each launch. TCP then connects directly through ikernel; this is not an HTTP proxy.
+
+Install Python and configure the hostnames your programs need:
+
+```sh
+pkg install python
+darwin config --host-map registry.npmjs.org
+```
+
+Use a comma-separated list for more hosts, such as `darwin config --host-map registry.npmjs.org,github.com`. Each run refreshes these addresses, so Android network changes are picked up on the next launch. Only configured hostnames are bridged; this is not yet a general DNS service.
+
+On the tested device, Darwin Node resolved `registry.npmjs.org` and completed an HTTPS request with status 200. Bun 1.5.0 still crashes with `SIGILL` during `fetch` and `install`, so Bun package installs are not working yet. See [ROADMAP.md](ROADMAP.md) for details.
+
 ## Run a Darwin program
 
 Guest paths are paths inside the Darwin root. Host paths are not passed through automatically.

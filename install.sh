@@ -3,8 +3,9 @@
 set -eu
 PREFIX=${PREFIX:-/data/data/com.termux/files/usr}
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-mkdir -p "$PREFIX/bin"
+mkdir -p "$PREFIX/bin" "$PREFIX/libexec/darwin"
 install -m 755 "$SCRIPT_DIR/bin/darwin" "$PREFIX/bin/darwin"
+install -m 755 "$SCRIPT_DIR/network-bridge.py" "$PREFIX/libexec/darwin/network-bridge.py"
 if [ -x "$SCRIPT_DIR/idroid/scripts/build.sh" ]; then
   "$PREFIX/bin/darwin" config --idroid-source "$SCRIPT_DIR/idroid"
 else

@@ -7,6 +7,9 @@ ROOT=${DARWIN_ROOT:-$BASE/root}
 SCRATCH=${DARWIN_SCRATCH:-$BASE/scratch}
 IKERNEL=${IKERNEL:-$PREFIX/libexec/darwin/ikernel}
 IDROID_SOURCE=${DARWIN_IDROID_SOURCE:-}
+DNS_SERVERS=${DARWIN_DNS:-}
+HOST_MAPPINGS=${DARWIN_HOSTS:-}
+NETWORK_BRIDGE=$PREFIX/libexec/darwin/network-bridge.py
 DB=$BASE/packages
 if [ -f "$BASE/config" ]; then
   while IFS='=' read -r key val; do
@@ -15,6 +18,8 @@ if [ -f "$BASE/config" ]; then
       DARWIN_SCRATCH) SCRATCH=$val ;;
       IKERNEL) IKERNEL=$val ;;
       DARWIN_IDROID_SOURCE) IDROID_SOURCE=$val ;;
+      DARWIN_DNS) DNS_SERVERS=$val ;;
+      DARWIN_HOSTS) HOST_MAPPINGS=$val ;;
     esac
   done < "$BASE/config"
 fi
@@ -24,7 +29,7 @@ usage() {
   cat >&2 <<'USAGE'
 Usage:
   darwin init --from-macos ROOTDIR
-  darwin config [--root DIR] [--scratch DIR] [--ikernel FILE] [--idroid-source DIR]
+  darwin config [--root DIR] [--scratch DIR] [--ikernel FILE] [--idroid-source DIR] [--dns IP[,IP...]] [--host-map NAME[,NAME...]]
   darwin build-ikernel
   darwin run /guest/program [args...]
   darwin install PACKAGE.tar[.gz|.xz|.zst]
@@ -64,11 +69,13 @@ case ${1:-} in
         --scratch) SCRATCH=$val ;;
         --ikernel) IKERNEL=$val ;;
         --idroid-source) IDROID_SOURCE=$val ;;
+        --dns) DNS_SERVERS=$val ;;
+        --host-map) HOST_MAPPINGS=$val ;;
         *) usage ;;
       esac
     done
-    printf 'DARWIN_ROOT=%s\nDARWIN_SCRATCH=%s\nIKERNEL=%s\nDARWIN_IDROID_SOURCE=%s\n' \
-      "$ROOT" "$SCRATCH" "$IKERNEL" "$IDROID_SOURCE" > "$BASE/config"
+    printf 'DARWIN_ROOT=%s\nDARWIN_SCRATCH=%s\nIKERNEL=%s\nDARWIN_IDROID_SOURCE=%s\nDARWIN_DNS=%s\nDARWIN_HOSTS=%s\n' \
+      "$ROOT" "$SCRATCH" "$IKERNEL" "$IDROID_SOURCE" "$DNS_SERVERS" "$HOST_MAPPINGS" > "$BASE/config"
     printf 'Saved configuration in %s/config\n' "$BASE"
     ;;
   build-ikernel)
@@ -90,7 +97,33 @@ case ${1:-} in
     [ -x "$IKERNEL" ] || die "ikernel is not executable: $IKERNEL (use darwin config --ikernel FILE)"
     [ -d "$ROOT" ] || die "Darwin root is missing: $ROOT (run darwin init first)"
     mkdir_base
-    exec "$IKERNEL" --root "$ROOT" --scratch "$SCRATCH" --panel-port 0 "$@"
+    bridge_pid=
+    if [ -n "$DNS_SERVERS" ] || [ -n "$HOST_MAPPINGS" ]; then
+      command -v python3 >/dev/null 2>&1 || die 'python3 is required for the network bridge (pkg install python)'
+      [ -x "$NETWORK_BRIDGE" ] || die "network bridge helper is missing: $NETWORK_BRIDGE"
+      if [ -n "$DNS_SERVERS" ]; then
+        if [ -n "$HOST_MAPPINGS" ]; then
+          python3 "$NETWORK_BRIDGE" --root "$ROOT" --dns "$DNS_SERVERS" --hosts "$HOST_MAPPINGS" >/dev/null &
+        else
+          python3 "$NETWORK_BRIDGE" --root "$ROOT" --dns "$DNS_SERVERS" >/dev/null &
+        fi
+        bridge_pid=$!
+        sleep 0.05
+        kill -0 "$bridge_pid" 2>/dev/null || die 'network bridge failed to start'
+      elif [ -n "$HOST_MAPPINGS" ]; then
+        python3 "$NETWORK_BRIDGE" --root "$ROOT" --hosts "$HOST_MAPPINGS" || die 'network bridge failed to resolve configured hostnames'
+      fi
+    fi
+    if "$IKERNEL" --root "$ROOT" --scratch "$SCRATCH" --panel-port 0 "$@"; then
+      status=0
+    else
+      status=$?
+    fi
+    if [ -n "$bridge_pid" ]; then
+      kill "$bridge_pid" 2>/dev/null || true
+      wait "$bridge_pid" 2>/dev/null || true
+    fi
+    exit "$status"
     ;;
   install)
     [ "$#" = 2 ] || usage
